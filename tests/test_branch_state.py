@@ -239,7 +239,7 @@ class BranchStateTests(unittest.TestCase):
         self.assertIn('branch_state.py publish-data --push', verifier)
         self.assertNotIn('git pull --rebase', verifier)
         self.assertNotIn('git add --', verifier)
-        self.assertIn("cron: '7,27,47 * * * *'", pages)
+        self.assertIn("cron: '47 6 * * *'", pages)
         self.assertNotIn('workflow_run:', pages)
         self.assertNotIn('  push:', pages)
         self.assertIn('publish-site --directory dist/math-gambling --push', pages)

@@ -107,9 +107,13 @@ jobs:
       # snapshot from the authoritative ledger before rendering and publishing.
       - name: Generate verified reports with trusted main code
         run: |
+          date -u +"[report] aggregate start %T"
           python3 tools/aggregate.py
+          date -u +"[report] aggregate end, prune start %T"
           python3 tools/coverage_index.py --prune-only
+          date -u +"[report] prune end, charts start %T"
           python3 tools/readme_charts.py
+          date -u +"[report] charts end %T"
       - name: Export a bounded mathematical coverage increment
         id: geometry
         continue-on-error: true

@@ -7,9 +7,17 @@ from collections import Counter, defaultdict
 import math
 from pathlib import Path
 import statistics
+import sys
+import time
 
 from ingest import ROOT, MAX_REPLAYS, atomic_json, ledger_path, now, read_json, safe_profile_url
 from coverage_index import publish_versions
+
+_T0 = time.monotonic()
+
+def phase(message):
+    # stderr + flush: progress only, never mixes with JSON summaries on stdout.
+    print(f"[aggregate +{time.monotonic() - _T0:.1f}s] {message}", file=sys.stderr, flush=True)
 
 EPOCH_SIZE = 64
 EXPLORATION = 0.4
@@ -77,11 +85,14 @@ def legacy_calibrate(tasks, epoch):
 def aggregate(data):
     data = Path(data)
     tasks = sorted(load_kind(data, "tasks"), key=lambda x: x["sequence"])
+    phase(f"loaded {len(tasks)} verified tasks")
     ids = [x["result"]["id"] for x in tasks]
     if len(ids) != len(set(ids)) or [x["sequence"] for x in tasks] != list(range(1, len(tasks) + 1)):
         raise ValueError("duplicate task or noncontiguous verified sequence")
     coverage = publish_versions(data, tasks)
+    phase("coverage shards published")
     receipts, hits = load_kind(data, "issues"), load_kind(data, "hits")
+    phase(f"loaded {len(receipts)} issue receipts and {len(hits)} hits")
     epoch = len(tasks) // EPOCH_SIZE
     previous = read_json(data / "strategy.json")
     if previous and previous.get("epoch", 0) > epoch:
@@ -146,6 +157,7 @@ def aggregate(data):
         previous = computed if computed and computed["epoch"] == epoch else calibrate(tasks, epoch)
     if epoch and history[-1]["weights"] != {x["id"]: x["weight"] for x in previous["contexts"]}:
         raise ValueError("recorded epoch weights disagree with frozen policy")
+    phase(f"calibration done: epoch {epoch}, {len(history)} history entries")
     atomic_json(data / "strategy.json", previous)
     totals = Counter()
     context_tasks = defaultdict(list)
@@ -182,6 +194,7 @@ def aggregate(data):
             people[key].pop("url", None)
         people[key]["verified_tasks"] += 1
         people[key]["verified_computations"] += int(result["counters"].get("generators", 0))
+    phase("contributor and counter loop done")
     contexts = []
     for context in CONTEXT_IDS:
         rows = context_tasks[context]
@@ -191,6 +204,7 @@ def aggregate(data):
                          "mean_cpu_ms": cpu / len(rows) if rows else None})
     from contribution_credit import provisional_credit
     provisional = provisional_credit(receipts, set(ids))
+    phase(f"provisional credit done: {len(provisional)} contributors")
     for key, credit in provisional.items():
         record = credit['record']; provenance = record['source']['submitter']; person = record['contributor']
         if key not in people:
@@ -257,7 +271,9 @@ def aggregate(data):
                              "client_timing_used": False, "negative_replay_task_cap_per_run": MAX_REPLAYS,
                              "replay_time_budget_seconds": 120, "api_time_budget_seconds": 60,
                              "identity_claims": "Leaderboard credit belongs to the first accepted GitHub issue creator; display names and payload handles remain self-declared."}}
+    phase("writing cluster.json")
     atomic_json(data / "cluster.json", cluster)
+    phase("cluster.json written")
     return cluster
 
 

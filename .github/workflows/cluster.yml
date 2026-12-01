@@ -106,8 +106,15 @@ jobs:
       # task records but before ingest's final aggregate, so repair the generated
       # snapshot from the authoritative ledger before rendering and publishing.
       - name: Generate verified reports with trusted main code
+        # Publication is no longer the only way calibration history survives a
+        # run: while publishing was red, each killed run still recomputed every
+        # unpublished epoch from scratch, and the gap compounded daily. Persist
+        # and commit the resumable checkpoint immediately after calibration, so
+        # even a cancelled report step leaves the next run a resumed calibration.
         run: |
           date -u +"[report] aggregate start %T"
+          python3 tools/aggregate.py --checkpoint
+          python3 tools/branch_state.py publish-checkpoint --push
           python3 tools/aggregate.py
           date -u +"[report] aggregate end, prune start %T"
           python3 tools/coverage_index.py --prune-only

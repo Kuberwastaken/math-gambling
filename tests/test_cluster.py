@@ -471,6 +471,43 @@ class ClusterTests(unittest.TestCase):
         self.assertEqual(ig.canonical(rebuilt["calibration_history"]), fingerprint)
 
 
+    def test_checkpoint_mode_persists_calibration_and_defers_the_report(self):
+        results = [run_task(make_task("c00", 128 * i)) for i in range(64)]
+        self.submit(bank(results))
+        self.assertIsNone(ag.aggregate(self.data, checkpoint_only=True))
+        checkpoint = ig.read_json(self.data / "calibration-checkpoint.json")
+        self.assertEqual(checkpoint["schema"], "math-gambling-calibration-checkpoint-v1")
+        self.assertEqual([x["epoch"] for x in checkpoint["history"]], [1])
+        self.assertEqual(ig.read_json(self.data / "strategy.json")["epoch"], 1)
+        self.assertFalse((self.data / "cluster.json").exists())
+        report = ag.aggregate(self.data)
+        self.assertEqual(report["calibration_history"], checkpoint["history"])
+
+    def test_calibration_checkpoint_resumes_without_published_history(self):
+        results = [run_task(make_task("c00", 128 * i)) for i in range(64)]
+        self.submit(bank(results))
+        report = ag.aggregate(self.data)
+        fingerprint = ig.canonical(report["calibration_history"])
+        checkpoint = ig.read_json(self.data / "calibration-checkpoint.json")
+        self.assertEqual(ig.canonical(checkpoint["history"]), fingerprint)
+        # Lose the published history entirely: the checkpoint alone must resume it.
+        report["calibration_history"] = []
+        ig.atomic_json(self.data / "cluster.json", report)
+        ig.atomic_json(self.data / "strategy.json", ag.initial_strategy())
+        rebuilt = ag.aggregate(self.data)
+        self.assertEqual(ig.canonical(rebuilt["calibration_history"]), fingerprint)
+
+    def test_calibration_checkpoint_must_agree_with_published_history(self):
+        results = [run_task(make_task("c00", 128 * i)) for i in range(64)]
+        self.submit(bank(results))
+        ag.aggregate(self.data)
+        checkpoint = ig.read_json(self.data / "calibration-checkpoint.json")
+        checkpoint["history"][0]["weights"] = {"c00": 1.0}
+        ig.atomic_json(self.data / "calibration-checkpoint.json", checkpoint)
+        with self.assertRaises(ValueError):
+            ag.aggregate(self.data)
+
+
 class EngineV2IngestTests(unittest.TestCase):
     """v2 banks replay through the ordinary warmed worker; overlaps never pay twice."""
 

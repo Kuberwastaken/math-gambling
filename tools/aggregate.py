@@ -82,17 +82,25 @@ def legacy_calibrate(tasks, epoch):
     return policy
 
 
-def aggregate(data):
+CHECKPOINT_SCHEMA = "math-gambling-calibration-checkpoint-v1"
+
+
+def aggregate(data, *, checkpoint_only=False):
     data = Path(data)
     tasks = sorted(load_kind(data, "tasks"), key=lambda x: x["sequence"])
     phase(f"loaded {len(tasks)} verified tasks")
     ids = [x["result"]["id"] for x in tasks]
     if len(ids) != len(set(ids)) or [x["sequence"] for x in tasks] != list(range(1, len(tasks) + 1)):
         raise ValueError("duplicate task or noncontiguous verified sequence")
-    coverage = publish_versions(data, tasks)
-    phase("coverage shards published")
-    receipts, hits = load_kind(data, "issues"), load_kind(data, "hits")
-    phase(f"loaded {len(receipts)} issue receipts and {len(hits)} hits")
+    if checkpoint_only:
+        # Calibration needs only the accepted-task ledger; defer the coverage
+        # and receipt loads to the full pass.
+        coverage, receipts, hits = None, [], []
+    else:
+        coverage = publish_versions(data, tasks)
+        phase("coverage shards published")
+        receipts, hits = load_kind(data, "issues"), load_kind(data, "hits")
+        phase(f"loaded {len(receipts)} issue receipts and {len(hits)} hits")
     epoch = len(tasks) // EPOCH_SIZE
     previous = read_json(data / "strategy.json")
     if previous and previous.get("epoch", 0) > epoch:
@@ -138,6 +146,23 @@ def aggregate(data):
                 or entry.get("through_verified_tasks") != number * EPOCH_SIZE):
             raise ValueError("calibration history has a duplicate or unsupported boundary")
         history_by_epoch[number] = entry
+    # The checkpoint carries the same deterministic history, committed on its
+    # own right after calibration, so a killed report phase cannot force a full
+    # recompute next run. It must agree with anything the published snapshot
+    # already froze.
+    checkpoint = read_json(data / "calibration-checkpoint.json", {}) or {}
+    if checkpoint:
+        if checkpoint.get("schema") != CHECKPOINT_SCHEMA or not isinstance(checkpoint.get("history"), list):
+            raise ValueError("invalid calibration checkpoint")
+        for entry in checkpoint["history"]:
+            number = entry.get("epoch") if isinstance(entry, dict) else None
+            if (type(number) is not int or not 1 <= number <= epoch
+                    or entry.get("through_verified_tasks") != number * EPOCH_SIZE):
+                raise ValueError("calibration checkpoint has an unsupported boundary")
+            frozen = history_by_epoch.get(number)
+            if frozen is not None and frozen != entry:
+                raise ValueError("calibration checkpoint disagrees with published history")
+            history_by_epoch[number] = entry
     # strategy.json and cluster.json are separately atomic. Reconstruct a missing
     # boundary from the authoritative ledger after interruption between replacements.
     computed = None
@@ -158,7 +183,18 @@ def aggregate(data):
     if epoch and history[-1]["weights"] != {x["id"]: x["weight"] for x in previous["contexts"]}:
         raise ValueError("recorded epoch weights disagree with frozen policy")
     phase(f"calibration done: epoch {epoch}, {len(history)} history entries")
+    # Persist the checkpoint before any later heavy phase: publish-checkpoint
+    # commits this file mid-run, so even a cancelled report step leaves the next
+    # run a resumed calibration instead of a growing recompute.
+    atomic_json(data / "calibration-checkpoint.json",
+                {"schema": CHECKPOINT_SCHEMA, "epoch": epoch,
+                 "through_verified_tasks": epoch * EPOCH_SIZE,
+                 "updated_at": tasks[epoch * EPOCH_SIZE - 1]["verified_at"] if epoch else None,
+                 "history": history})
     atomic_json(data / "strategy.json", previous)
+    if checkpoint_only:
+        phase("calibration checkpoint written; remaining report phases deferred")
+        return None
     totals = Counter()
     context_tasks = defaultdict(list)
     people = {}
@@ -280,4 +316,7 @@ def aggregate(data):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=ROOT / "data")
-    aggregate(parser.parse_args().data)
+    parser.add_argument("--checkpoint", action="store_true",
+                        help="stop after calibration: persist the resumable checkpoint and strategy, defer the rest")
+    arguments = parser.parse_args()
+    aggregate(arguments.data, checkpoint_only=arguments.checkpoint)

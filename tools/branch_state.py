@@ -21,9 +21,12 @@ DATA_BRANCH = 'cluster-data'
 SITE_BRANCH = 'gh-pages'
 GENERATED = (
     'data/cluster.json', 'data/strategy.json', 'data/policy-config.json',
+    'data/calibration-checkpoint.json',
     'data/receipts', 'data/coverage', 'data/readme-progress.svg',
     'data/learning', 'data/math-coverage', 'data/mac.json', 'data/mac-history.json',
 )
+CHECKPOINT = 'data/calibration-checkpoint.json'
+CHECKPOINT_SCHEMA = 'math-gambling-calibration-checkpoint-v1'
 DIRECTORIES = {'data/receipts', 'data/coverage', 'data/learning', 'data/math-coverage'}
 OPTIONAL_MAC = {'data/mac.json', 'data/mac-history.json'}
 REQUIRED = {'data/cluster.json', 'data/strategy.json', 'data/coverage/index.json'}
@@ -319,6 +322,61 @@ def publish(repo, branch, directory, parent, *, remote='origin', push=False):
     return dict(branch=branch, commit=commit, parent=parent, changed=changed, pushed=push)
 
 
+def publish_checkpoint(repo, *, remote='origin', push=False):
+    """Commit only the calibration checkpoint onto the data branch.
+
+    Publication used to be the only way calibration history survived a run, so
+    a cancelled report step forced every later run to recompute an extra day of
+    epochs from scratch. This single-file commit lands right after calibration,
+    before the heavy phases that may be killed. Fail-closed like publish(): the
+    pinned overlay base is the parent and a non-fast-forward push just fails.
+    """
+    try: metadata = json.loads(state_path(repo).read_text(encoding='utf-8'))
+    except (OSError, ValueError): raise BranchError('Overlay the authoritative data branch before checkpoint publication') from None
+    if metadata.get('source') != commit_oid(repo, 'HEAD') or metadata.get('branch') != DATA_BRANCH:
+        raise BranchError('Source changed after overlay; refusing checkpoint publication')
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', remote): raise BranchError('Invalid Git remote name')
+    path = ensure_destination(repo, CHECKPOINT)
+    if not path.is_file(): raise BranchError('Calibration checkpoint is missing; run aggregate --checkpoint first')
+    try: payload = json.loads(path.read_text(encoding='utf-8'))
+    except ValueError: raise BranchError('Calibration checkpoint is not valid JSON') from None
+    if payload.get('schema') != CHECKPOINT_SCHEMA or not isinstance(payload.get('history'), list):
+        raise BranchError('Calibration checkpoint has an unexpected schema')
+    parent = metadata['data']
+    blob = git(repo, 'hash-object', '-w', '--', str(path)).stdout.decode().strip()
+    existing = git(repo, 'rev-parse', '--verify', '--end-of-options', f'{parent}:{CHECKPOINT}', check=False)
+    if existing.returncode == 0 and existing.stdout.decode().strip() == blob:
+        return dict(branch=DATA_BRANCH, commit=parent, parent=parent, changed=False, pushed=False)
+    git_dir = git(repo, 'rev-parse', '--absolute-git-dir').stdout.decode().strip()
+    with tempfile.TemporaryDirectory(prefix='math-gambling-checkpoint-') as temporary:
+        env = os.environ.copy()
+        env['GIT_INDEX_FILE'] = str(Path(temporary) / 'index')
+        command = ['git', '-c', 'core.autocrlf=false', '--git-dir', git_dir]
+        def run(*args):
+            result = subprocess.run([*command, *args], env=env, capture_output=True)
+            if result.returncode: raise BranchError(result.stderr.decode('utf-8', 'replace'))
+            return result.stdout.decode().strip()
+        run('read-tree', parent)
+        run('update-index', '--add', '--cacheinfo', f'100644,{blob},{CHECKPOINT}')
+        tree = run('write-tree')
+    env = os.environ.copy()
+    env.setdefault('GIT_AUTHOR_NAME', 'Math Gambling verifier')
+    env.setdefault('GIT_AUTHOR_EMAIL', '41898282+github-actions[bot]@users.noreply.github.com')
+    env.setdefault('GIT_COMMITTER_NAME', env['GIT_AUTHOR_NAME'])
+    env.setdefault('GIT_COMMITTER_EMAIL', env['GIT_AUTHOR_EMAIL'])
+    commit = git(repo, 'commit-tree', tree, '-p', parent,
+                 '-m', 'Update calibration checkpoint', env=env).stdout.decode().strip()
+    if push: git(repo, 'push', remote, f'{commit}:refs/heads/{DATA_BRANCH}')
+    # The full publication later in this job must build on this commit or its
+    # own push is not a fast-forward.
+    metadata['data'] = commit
+    marker = state_path(repo)
+    staged = marker.with_suffix('.tmp')
+    staged.write_text(json.dumps(metadata) + '\n', encoding='utf-8')
+    staged.replace(marker)
+    return dict(branch=DATA_BRANCH, commit=commit, parent=parent, changed=True, pushed=push)
+
+
 def publish_data(repo, *, remote='origin', push=False):
     try: metadata = json.loads(state_path(repo).read_text(encoding='utf-8'))
     except (OSError, ValueError): raise BranchError('Overlay the authoritative data branch before publication') from None
@@ -367,6 +425,7 @@ def main():
     load = sub.add_parser('overlay'); load.add_argument('--ref'); load.add_argument('--fetch', action='store_true')
     initial = sub.add_parser('init-data'); initial.add_argument('--source-ref', required=True); initial.add_argument('--push', action='store_true')
     data = sub.add_parser('publish-data'); data.add_argument('--push', action='store_true')
+    checkpoint = sub.add_parser('publish-checkpoint'); checkpoint.add_argument('--push', action='store_true')
     site = sub.add_parser('publish-site'); site.add_argument('--directory', type=Path, default=ROOT/'dist/math-gambling'); site.add_argument('--push', action='store_true')
     args = parser.parse_args(); repo = args.repo.resolve()
     try:
@@ -379,6 +438,7 @@ def main():
             result = overlay(repo, ref)
         elif args.command == 'init-data': result = init_data(repo, args.source_ref, remote=args.remote, push=args.push)
         elif args.command == 'publish-data': result = publish_data(repo, remote=args.remote, push=args.push)
+        elif args.command == 'publish-checkpoint': result = publish_checkpoint(repo, remote=args.remote, push=args.push)
         else: result = publish_site(repo, args.directory, remote=args.remote, push=args.push)
     except (BranchError, OSError, ValueError) as exc:
         parser.exit(1, f'Branch publication stopped: {exc}\n')

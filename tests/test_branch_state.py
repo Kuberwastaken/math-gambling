@@ -151,6 +151,41 @@ class BranchStateTests(unittest.TestCase):
         with self.assertRaisesRegex(branches.BranchError, 'Source changed'):
             branches.publish_data(self.repo)
 
+    def test_checkpoint_publication_is_single_file_and_carried_by_full_publish(self):
+        initial = self.initialize()
+        branches.overlay(self.repo, initial)
+        payload = {'schema': 'math-gambling-calibration-checkpoint-v1', 'epoch': 1,
+                   'through_verified_tasks': 64,
+                   'history': [{'epoch': 1, 'through_verified_tasks': 64, 'weights': {'c00': 1.0}}]}
+        atomic_json(self.repo / 'data/calibration-checkpoint.json', payload)
+        first = branches.publish_checkpoint(self.repo)
+        self.assertTrue(first['changed'])
+        self.assertEqual(first['parent'], initial)
+        # Only the checkpoint path advanced on top of the pinned overlay base.
+        self.assertEqual(self.run_git('diff', '--name-only', initial, first['commit']),
+                         'data/calibration-checkpoint.json')
+        repeated = branches.publish_checkpoint(self.repo)
+        self.assertFalse(repeated['changed'])
+        self.assertEqual(repeated['commit'], first['commit'])
+        # The full publication in the same job fast-forwards over the checkpoint
+        # commit and carries the checkpoint file in the published snapshot.
+        (self.repo / 'data/cluster.json').write_text('{"new":true}\n')
+        with mock.patch.object(branches, 'render_readme', self.render):
+            published = branches.publish_data(self.repo)
+        self.assertTrue(published['changed'])
+        self.assertEqual(published['parent'], first['commit'])
+        import json as parse
+        carried = parse.loads(self.run_git('show', published['commit'] + ':data/calibration-checkpoint.json'))
+        self.assertEqual(carried['schema'], payload['schema'])
+        self.assertEqual(carried['history'], payload['history'])
+        # A missing or malformed checkpoint fails closed.
+        (self.repo / 'data/calibration-checkpoint.json').write_text('{"schema":"wrong"}\n')
+        with self.assertRaisesRegex(branches.BranchError, 'unexpected schema'):
+            branches.publish_checkpoint(self.repo)
+        (self.repo / 'data/calibration-checkpoint.json').unlink()
+        with self.assertRaisesRegex(branches.BranchError, 'missing'):
+            branches.publish_checkpoint(self.repo)
+
     def test_interrupted_overlay_invalidates_an_earlier_publication_token(self):
         initial = self.initialize()
         branches.overlay(self.repo, initial)

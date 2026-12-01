@@ -2,11 +2,12 @@ name: Verify cross-target campaign
 
 # Strictly parallel to the 114 verifier (Verify community compute). It reads only
 # [bank-mt] issues and publishes to the separate targets-data branch, so the 114
-# ledger, cluster-data and everyone's current runners are never touched. Offset
-# from the 114 cron (:17) and Pages (:7,:27,:47) to avoid API contention.
+# ledger, cluster-data and everyone's current runners are never touched. Once
+# daily (owner call, 2026-12-01), after the 114 verifier's 03:17-04:02 UTC window
+# and offset from Pages (:47) to avoid API contention.
 on:
   schedule:
-    - cron: '37 * * * *'
+    - cron: '37 4 * * *'
   workflow_dispatch:
 
 permissions:

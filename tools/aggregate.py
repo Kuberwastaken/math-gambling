@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import hashlib
 import math
 from pathlib import Path
 import statistics
@@ -150,18 +151,34 @@ def aggregate(data, *, checkpoint_only=False):
     # own right after calibration, so a killed report phase cannot force a full
     # recompute next run. It must agree with anything the published snapshot
     # already froze.
+    # Epochs past the published snapshot are re-derived from tasks that a later
+    # run replays again with fresh timings, so a checkpoint entry only counts
+    # when the ledger prefix it was computed from is byte-for-byte the same.
+    digester = hashlib.sha256()
+    digests = {}
+    for index, task in enumerate(tasks[:epoch * EPOCH_SIZE], 1):
+        digester.update(f"{task['result']['id']}:{task['server_replay_cpu_ms']!r};".encode())
+        if index % EPOCH_SIZE == 0:
+            digests[index // EPOCH_SIZE] = digester.copy().hexdigest()
     checkpoint = read_json(data / "calibration-checkpoint.json", {}) or {}
     if checkpoint:
         if checkpoint.get("schema") != CHECKPOINT_SCHEMA or not isinstance(checkpoint.get("history"), list):
             raise ValueError("invalid calibration checkpoint")
+        recorded_digests = checkpoint.get("ledger_digests")
+        if not isinstance(recorded_digests, dict):
+            recorded_digests = {}
         for entry in checkpoint["history"]:
             number = entry.get("epoch") if isinstance(entry, dict) else None
             if (type(number) is not int or not 1 <= number <= epoch
                     or entry.get("through_verified_tasks") != number * EPOCH_SIZE):
                 raise ValueError("calibration checkpoint has an unsupported boundary")
             frozen = history_by_epoch.get(number)
-            if frozen is not None and frozen != entry:
-                raise ValueError("calibration checkpoint disagrees with published history")
+            if frozen is not None:
+                if frozen != entry:
+                    raise ValueError("calibration checkpoint disagrees with published history")
+                continue
+            if recorded_digests.get(str(number)) != digests.get(number):
+                continue  # ledger changed since checkpointed: recompute this epoch
             history_by_epoch[number] = entry
     # strategy.json and cluster.json are separately atomic. Reconstruct a missing
     # boundary from the authoritative ledger after interruption between replacements.
@@ -190,7 +207,8 @@ def aggregate(data, *, checkpoint_only=False):
                 {"schema": CHECKPOINT_SCHEMA, "epoch": epoch,
                  "through_verified_tasks": epoch * EPOCH_SIZE,
                  "updated_at": tasks[epoch * EPOCH_SIZE - 1]["verified_at"] if epoch else None,
-                 "history": history})
+                 "history": history,
+                 "ledger_digests": {str(number): digests[number] for number in range(1, epoch + 1)}})
     atomic_json(data / "strategy.json", previous)
     if checkpoint_only:
         phase("calibration checkpoint written; remaining report phases deferred")

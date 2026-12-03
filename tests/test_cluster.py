@@ -497,6 +497,33 @@ class ClusterTests(unittest.TestCase):
         rebuilt = ag.aggregate(self.data)
         self.assertEqual(ig.canonical(rebuilt["calibration_history"]), fingerprint)
 
+    def test_checkpoint_entries_from_a_different_ledger_are_recomputed(self):
+        results = [run_task(make_task("c00", 128 * i)) for i in range(64)]
+        self.submit(bank(results))
+        report = ag.aggregate(self.data)
+        fingerprint = ig.canonical(report["calibration_history"])
+        checkpoint = ig.read_json(self.data / "calibration-checkpoint.json")
+        self.assertEqual(sorted(checkpoint["ledger_digests"]), ["1"])
+        # Unpublished epochs checkpointed from tasks later replayed with other
+        # timings must be ignored, not treated as a conflict with the policy.
+        checkpoint["history"][0]["weights"] = {"c00": 1.0}
+        checkpoint["ledger_digests"]["1"] = "0" * 64
+        ig.atomic_json(self.data / "calibration-checkpoint.json", checkpoint)
+        report["calibration_history"] = []
+        ig.atomic_json(self.data / "cluster.json", report)
+        ig.atomic_json(self.data / "strategy.json", ag.initial_strategy())
+        rebuilt = ag.aggregate(self.data)
+        self.assertEqual(ig.canonical(rebuilt["calibration_history"]), fingerprint)
+        # A checkpoint with a matching digest but wrong weights still fails closed.
+        checkpoint = ig.read_json(self.data / "calibration-checkpoint.json")
+        checkpoint["history"][0]["weights"] = {"c00": 1.0}
+        ig.atomic_json(self.data / "calibration-checkpoint.json", checkpoint)
+        rebuilt["calibration_history"] = []
+        ig.atomic_json(self.data / "cluster.json", rebuilt)
+        ig.atomic_json(self.data / "strategy.json", ag.initial_strategy())
+        with self.assertRaises(ValueError):
+            ag.aggregate(self.data)
+
     def test_calibration_checkpoint_must_agree_with_published_history(self):
         results = [run_task(make_task("c00", 128 * i)) for i in range(64)]
         self.submit(bank(results))

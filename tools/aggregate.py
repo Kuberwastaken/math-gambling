@@ -86,7 +86,7 @@ def legacy_calibrate(tasks, epoch):
 CHECKPOINT_SCHEMA = "math-gambling-calibration-checkpoint-v1"
 
 
-def aggregate(data, *, checkpoint_only=False):
+def aggregate(data, *, checkpoint_only=False, on_checkpoint=None):
     data = Path(data)
     tasks = sorted(load_kind(data, "tasks"), key=lambda x: x["sequence"])
     phase(f"loaded {len(tasks)} verified tasks")
@@ -210,6 +210,8 @@ def aggregate(data, *, checkpoint_only=False):
                  "history": history,
                  "ledger_digests": {str(number): digests[number] for number in range(1, epoch + 1)}})
     atomic_json(data / "strategy.json", previous)
+    if on_checkpoint is not None:
+        on_checkpoint()
     if checkpoint_only:
         phase("calibration checkpoint written; remaining report phases deferred")
         return None
@@ -336,5 +338,13 @@ if __name__ == "__main__":
     parser.add_argument("--data", type=Path, default=ROOT / "data")
     parser.add_argument("--checkpoint", action="store_true",
                         help="stop after calibration: persist the resumable checkpoint and strategy, defer the rest")
+    parser.add_argument("--publish-checkpoint", action="store_true",
+                        help="commit the checkpoint to the data branch as soon as it is written, then keep going in this same process")
     arguments = parser.parse_args()
-    aggregate(arguments.data, checkpoint_only=arguments.checkpoint)
+    hook = None
+    if arguments.publish_checkpoint:
+        import subprocess
+        def hook():
+            subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "branch_state.py"),
+                            "publish-checkpoint", "--push"], check=True)
+    aggregate(arguments.data, checkpoint_only=arguments.checkpoint, on_checkpoint=hook)

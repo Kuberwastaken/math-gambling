@@ -786,6 +786,8 @@ def main():
     parser.add_argument("--replay-stream", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--kernel", choices=["python", "rust"], default="python", help="replay engine; rust adds a deterministic 1-in-%d Python cross-check" % CROSS_CHECK_ONE_IN)
     parser.add_argument("--sample-negatives", type=int, default=1, metavar="N", help="replay 1/N new negative tasks after 256 verified tasks/account; unreplayed claims receive no verified credit or coverage")
+    parser.add_argument("--no-aggregate", action="store_true",
+                        help="skip the closing aggregate; the workflow's report step rebuilds it from the same ledger")
     args = parser.parse_args()
     from negative_audit import AuditPolicy
     audit_policy = AuditPolicy(args.data, args.sample_negatives) if args.issues else None
@@ -837,8 +839,9 @@ def main():
     if poll is not None:
         poll["pending"] = [x for x in poll["pending"] if x["number"] not in completed]
         atomic_json(args.data / "receipts" / "poll.json", poll)
-    from aggregate import aggregate
-    aggregate(args.data)
+    if not args.no_aggregate:
+        from aggregate import aggregate
+        aggregate(args.data)
     summary["replay_slots_used"] = MAX_REPLAYS - budget.remaining
     summary["replay_kernel"] = args.kernel
     if args.kernel == "rust":

@@ -483,6 +483,17 @@ class ClusterTests(unittest.TestCase):
         report = ag.aggregate(self.data)
         self.assertEqual(report["calibration_history"], checkpoint["history"])
 
+    def test_checkpoint_hook_fires_mid_run_and_the_same_pass_finishes_the_report(self):
+        results = [run_task(make_task("c00", 128 * i)) for i in range(64)]
+        self.submit(bank(results))
+        seen = []
+        def hook():
+            seen.append(ig.read_json(self.data / "calibration-checkpoint.json")["epoch"])
+            self.assertFalse((self.data / "cluster.json").exists())
+        report = ag.aggregate(self.data, on_checkpoint=hook)
+        self.assertEqual(seen, [1])
+        self.assertEqual(report["calibration_history"][0]["epoch"], 1)
+
     def test_calibration_checkpoint_resumes_without_published_history(self):
         results = [run_task(make_task("c00", 128 * i)) for i in range(64)]
         self.submit(bank(results))

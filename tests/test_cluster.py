@@ -494,6 +494,25 @@ class ClusterTests(unittest.TestCase):
         self.assertEqual(seen, [1])
         self.assertEqual(report["calibration_history"][0]["epoch"], 1)
 
+    def test_incremental_calibrator_matches_full_rescan(self):
+        import random
+        import geometric_policy as gp
+        rng = random.Random(7)
+        ids = [c["id"] for c in gp.CONTEXTS]
+        tasks = [{"result": {"task": {"context": rng.choice(ids)}, "counters": {"curves": rng.choice([0, 0, 1, 3, 7])}},
+                  "server_replay_cpu_ms": rng.uniform(0.5, 90.0)} for _ in range(64 * 40)]
+        for revision in (1, 2):
+            calibrator = gp.Calibrator(tasks)
+            for epoch in (1, 2, 3, 17, 18, 40):
+                self.assertEqual(calibrator.policy(epoch, revision), gp.calibrate(tasks, epoch, revision))
+        calibrator = gp.Calibrator(tasks)
+        calibrator.policy(10, 2)
+        # Out-of-order requests fall back to the full rescan and still agree.
+        self.assertEqual(calibrator.policy(5, 2), gp.calibrate(tasks, 5, 2))
+        tasks[100]["server_replay_cpu_ms"] = -1
+        with self.assertRaises(ValueError):
+            gp.Calibrator(tasks).policy(3, 2)
+
     def test_calibration_checkpoint_resumes_without_published_history(self):
         results = [run_task(make_task("c00", 128 * i)) for i in range(64)]
         self.submit(bank(results))

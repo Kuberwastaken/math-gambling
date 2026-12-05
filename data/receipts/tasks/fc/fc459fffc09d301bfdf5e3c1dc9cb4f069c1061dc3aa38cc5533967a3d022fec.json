@@ -1,0 +1,58 @@
+{
+  "audit_selection": {
+    "auditing_source_id": "issue:42205:bff7dc8967818b754282d6c0bd00c1bdc94a353902d9fab219a6f6ccb724e3bf",
+    "condition": "given this bank and eligibility; not dispatch propensity or overall duplicate-adjusted inclusion",
+    "conditional_probability": 1.0,
+    "schema": "mg114-audit-inclusion-v1"
+  },
+  "contributor": {
+    "github": "baiweichihu",
+    "github_verified": false,
+    "name": "MapleFox"
+  },
+  "replay_kernel": {
+    "engine": "rust",
+    "python_cross_check_one_in": 256,
+    "python_source_sha256": "647496c95b7509e3c36e5d5b80b781b843abb683681f622e3ff7e035eb7821b6",
+    "rust_source_sha256": "7973a50995367165d638830b361b1f01d38f09f6f53a51f6a66c18a996e4df35"
+  },
+  "replay_kernel_sha256": "647496c95b7509e3c36e5d5b80b781b843abb683681f622e3ff7e035eb7821b6",
+  "result": {
+    "counters": {
+      "curves": 5209,
+      "exact_tests": 4,
+      "generators": 16384,
+      "hits": 0,
+      "invalid_d": 5460,
+      "noninvertible": 1422,
+      "outside_shell": 0,
+      "quotient_points": 1000128,
+      "rejected_mod243": 950759,
+      "rejected_parity": 19746,
+      "rejected_prime": 29619,
+      "signed_excluded": 4293
+    },
+    "digest": "6eec7915b6ecda7b9c6b7abf704aab4c25c94f4024dfe218e16b103a1a9b5f97",
+    "hits": [],
+    "id": "mg114-offset-v2:c37:2065982928896:16",
+    "task": {
+      "block": 16,
+      "context": "c37",
+      "engine": "mg114-offset-v2",
+      "row": "2065982928896",
+      "version": 2
+    }
+  },
+  "schema": "math-gambling-verified-task-v1",
+  "sequence": 830818,
+  "server_replay_cpu_ms": 8.249756,
+  "source": {
+    "id": "issue:42205:bff7dc8967818b754282d6c0bd00c1bdc94a353902d9fab219a6f6ccb724e3bf",
+    "kind": "issue",
+    "number": 42205,
+    "submitter": "baiweichihu",
+    "updated_at": "2026-11-22T17:25:32Z",
+    "url": "https://github.com/Kuberwastaken/math-gambling/issues/42205"
+  },
+  "verified_at": "2026-12-05T04:33:09Z"
+}

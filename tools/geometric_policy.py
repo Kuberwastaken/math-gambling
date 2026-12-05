@@ -58,22 +58,56 @@ def prior_value(context):
     d=math.sqrt(int(context['dlo'])*int(context['dhi']))
     return mass(context['low'],context['high'])*D0/d
 
+def _observation(item):
+    """Validate one verified task and return (context, v1-unit cost, v1-unit curves)."""
+    result=item['result'];context=result['task']['context'];cpu=item['server_replay_cpu_ms']
+    if context not in CONTEXT_BY_ID or isinstance(cpu,bool) or not isinstance(cpu,(float,int)) or not math.isfinite(cpu) or cpu<=0:
+        raise ValueError('invalid verified cost/context')
+    curves=result['counters'].get('curves',0)
+    if type(curves) is not int or curves<0:raise ValueError('invalid verified curve count')
+    # A v2 task carries eight v1 tiles of work; normalise both cost and yield
+    # so mixed-engine ledgers predict per-v1-task quantities.
+    try:
+        divisor=v1_equivalent(result['task'])
+    except (ValueError,KeyError,TypeError):
+        divisor=1.
+    return context,float(cpu)/divisor,curves/divisor
+
+
+class Calibrator:
+    """Incremental calibration: one pass over the ledger for any number of epochs.
+
+    calibrate() rescans tasks[:epoch*64] for every epoch, which is quadratic when
+    many epochs are recomputed in one run. Only the latest RECENT_PER_CONTEXT
+    observations per context and the per-context totals feed a policy, so keep
+    exactly those and emit the identical policy at each boundary.
+    """
+    def __init__(self,tasks):
+        self.tasks=tasks;self.position=0;self.recent={};self.counts=defaultdict(int)
+    def policy(self,epoch,revision=1):
+        through=epoch*64
+        if through<self.position:
+            return calibrate(self.tasks,epoch,revision)
+        while self.position<through:
+            context,cpu,curves=_observation(self.tasks[self.position])
+            self.position+=1
+            values=self.recent.setdefault(context,[])
+            values.append((cpu,curves));self.counts[context]+=1
+            if len(values)>RECENT_PER_CONTEXT:del values[0]
+        return _policy(self.recent,self.counts,epoch,revision)
+
+
 def calibrate(tasks,epoch,revision=1):
     through=epoch*64;observations=defaultdict(list)
     for item in tasks[:through]:
-        result=item['result'];context=result['task']['context'];cpu=item['server_replay_cpu_ms']
-        if context not in CONTEXT_BY_ID or isinstance(cpu,bool) or not isinstance(cpu,(float,int)) or not math.isfinite(cpu) or cpu<=0:
-            raise ValueError('invalid verified cost/context')
-        curves=result['counters'].get('curves',0)
-        if type(curves) is not int or curves<0:raise ValueError('invalid verified curve count')
-        # A v2 task carries eight v1 tiles of work; normalise both cost and yield
-        # so mixed-engine ledgers predict per-v1-task quantities.
-        try:
-            divisor=v1_equivalent(result['task'])
-        except (ValueError,KeyError,TypeError):
-            divisor=1.
-        observations[context].append((float(cpu)/divisor,curves/divisor))
-    recent={key:values[-RECENT_PER_CONTEXT:] for key,values in observations.items()}
+        context,cpu,curves=_observation(item)
+        observations[context].append((cpu,curves))
+    return _policy({key:values[-RECENT_PER_CONTEXT:] for key,values in observations.items()},
+                   {key:len(values) for key,values in observations.items()},epoch,revision)
+
+
+def _policy(recent,counts,epoch,revision):
+    through=epoch*64
     all_values=[v for values in recent.values() for v in values]
     mean_cpu=math.fsum(x[0] for x in all_values)/len(all_values) if all_values else 1.
     mean_curves=math.fsum(x[1] for x in all_values)/len(all_values) if all_values else 1.
@@ -90,7 +124,7 @@ def calibrate(tasks,epoch,revision=1):
         score=prior_value(context)*expected_curves/expected_cpu
         if not math.isfinite(score) or score<=0:raise ValueError('invalid geometric preference')
         scores[key]=score
-        entries[key]={'id':key,'sample_size':len(observations.get(key,[])),
+        entries[key]={'id':key,'sample_size':counts.get(key,0),
             'recent_samples':len(values),'zero_curve_tasks':sum(n==0 for _,n in values),
             'aggregate_cpu_ms':cpu,'aggregate_curves':curves,
             'predicted_curves_per_task':expected_curves,'predicted_cpu_ms_per_task':expected_cpu,

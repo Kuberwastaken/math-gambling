@@ -130,12 +130,15 @@ def aggregate(data, *, checkpoint_only=False, on_checkpoint=None):
     revision_start=config['policy_revision_2_start_epoch']
     if type(revision_start) is not int or revision_start<cpu_start:
         raise ValueError('invalid policy revision boundary')
+    incremental = []
     def calibrate(tasks, number):
         if number < start_epoch:
             return legacy_calibrate(tasks, number)
-        from geometric_policy import calibrate as geometric_calibrate, cpu_budget_policy
+        from geometric_policy import Calibrator, cpu_budget_policy
+        if not incremental:
+            incremental.append(Calibrator(tasks))
         revision=2 if number>=revision_start else 1
-        policy=geometric_calibrate(tasks, number, revision)
+        policy=incremental[0].policy(number, revision)
         return cpu_budget_policy(policy, revision) if number>=cpu_start else policy
     recorded = read_json(data / "cluster.json", {}).get("calibration_history", [])
     if not isinstance(recorded, list):

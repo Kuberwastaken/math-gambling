@@ -16,15 +16,15 @@ This is an open computational research project by Kuber Mehta. The gamble is spa
 
 ## Current verified campaign
 
-Published observation: **2026-12-04 07:14:26 UTC**. This section updates after trusted receipt processing.
+Published observation: **2026-12-05 03:55:17 UTC**. This section updates after trusted receipt processing.
 
 | Quantity | Verified total |
 | --- | ---: |
-| Unique finite tasks | 810,313 |
-| Coefficient-generator inputs | 2,061,237,248 |
-| Bounded curve intervals | 396,611,898 |
-| Logical quotient positions | 115,473,826,217 |
-| Exact integer square tests | 236,008 |
+| Unique finite tasks | 826,697 |
+| Coefficient-generator inputs | 2,313,329,664 |
+| Bounded curve intervals | 473,812,351 |
+| Logical quotient positions | 121,843,663,200 |
+| Exact integer square tests | 249,307 |
 | Independently verified identities for 114 | 0 |
 
 ![Verified work and changing allocation](data/readme-progress.svg)
@@ -40,13 +40,13 @@ These are actual fixed-task units from independent replay, not claimed client se
 | 3 | Aditya | [@adityajatad-spec](https://github.com/adityajatad-spec) | 1,246,332,928 | 82,429,952 |
 | 4 | Anish Bhattacharya | [@Anish-MutliTalent](https://github.com/Anish-MutliTalent) | 1,037,347,840 | 54,616,064 |
 | 5 | [Anant](<https://anants.studio>) | [@GithubAnant](https://github.com/GithubAnant) | 840,088,576 | 43,572,224 |
-| 6 | MapleFox | [@baiweichihu](https://github.com/baiweichihu) | 251,584,512 | 251,584,512 |
+| 6 | MapleFox | [@baiweichihu](https://github.com/baiweichihu) | 503,676,928 | 503,676,928 |
 | 7 | Varun | [@weavermonkey](https://github.com/weavermonkey) | 75,799,552 | 34,284,544 |
 | 8 | [Rodrigo Camacho](<https://rcamacho.pt>) | [@R-Camacho](https://github.com/R-Camacho) | 59,834,368 | 59,834,368 |
 | 9 | kanishk | [@can-ishk](https://github.com/can-ishk) | 15,950,848 | 1,868,800 |
 | 10 | [Dr. Ashish Bamania](<https://www.intoai.pub/>) | [@ashishbamania](https://github.com/ashishbamania) | 7,726,080 | 839,680 |
 
-**374,950 / 810,313 verified tasks contain no admitted curve intervals.** They remain completed coefficient-domain checks; task counts are not distinct-curve coverage. Exact shell pruning can certify those exclusions without visiting every coefficient individually.
+**374,976 / 826,697 verified tasks contain no admitted curve intervals.** They remain completed coefficient-domain checks; task counts are not distinct-curve coverage. Exact shell pruning can certify those exclusions without visiting every coefficient individually.
 
 [Mathematical interval export](data/math-coverage/index.json) · [Export scope and limitations](https://github.com/Kuberwastaken/math-gambling/blob/main/docs/MATHEMATICAL_COVERAGE.md)
 
@@ -55,27 +55,27 @@ Rank counts unique contributed inputs: exact replays plus provisional work from 
 
 ### The current allocation
 
-**Epoch 12661**, frozen from **810,304 verified tasks**. The next policy update needs **55 more accepted unique tasks**. The arrows below are regenerated from the current weights and recorded epoch history.
+**Epoch 12917**, frozen from **826,688 verified tasks**. The next policy update needs **55 more accepted unique tasks**. The arrows below are regenerated from the current weights and recorded epoch history.
 
 ```mermaid
 flowchart TD
-    H0["Epoch 12658: 810,112 tasks; c54 7.72%"]
-    H1["Epoch 12659: 810,176 tasks; c54 7.69%"]
+    H0["Epoch 12914: 826,496 tasks; c54 7.69%"]
+    H1["Epoch 12915: 826,560 tasks; c54 7.69%"]
     H0 --> H1
-    H2["Epoch 12660: 810,240 tasks; c54 7.67%"]
+    H2["Epoch 12916: 826,624 tasks; c54 7.61%"]
     H1 --> H2
-    H3["Epoch 12661: 810,304 tasks; c54 7.69%"]
+    H3["Epoch 12917: 826,688 tasks; c54 7.66%"]
     H2 --> H3
-    Policy["Current policy: epoch 12661"]
+    Policy["Current policy: epoch 12917"]
     H3 --> Policy
     Policy --> Explore["10% predicted CPU exploration across 54 supported contexts"]
     Policy --> Cost["90% weighted by geometry-weighted curve exposure / cost"]
     Explore --> Mix["Combined task-selection weights"]
     Cost --> Mix
-    Mix --> C0["c54: 7.69%"]
-    Mix --> C1["c27: 7.62%"]
-    Mix --> C2["c00: 7.36%"]
-    Mix --> Rest["Other 78 contexts: 77.33% combined"]
+    Mix --> C0["c54: 7.66%"]
+    Mix --> C1["c00: 7.42%"]
+    Mix --> C2["c27: 7.41%"]
+    Mix --> Rest["Other 78 contexts: 77.51% combined"]
     C0 --> Check["Skip completed IDs; run exact bounded task"]
     C1 --> Check
     C2 --> Check
@@ -91,11 +91,11 @@ Weights describe task-selection shares, not CPU-time shares or discovery probabi
 
 | Epoch | Verified-task boundary | Largest allocation | Weight |
 | ---: | ---: | --- | ---: |
-| 12657 | 810,048 | c54 | 7.6682% |
-| 12658 | 810,112 | c54 | 7.7173% |
-| 12659 | 810,176 | c54 | 7.6936% |
-| 12660 | 810,240 | c54 | 7.6728% |
-| 12661 | 810,304 | c54 | 7.6871% |
+| 12913 | 826,432 | c54 | 7.6454% |
+| 12914 | 826,496 | c54 | 7.6852% |
+| 12915 | 826,560 | c54 | 7.6945% |
+| 12916 | 826,624 | c54 | 7.6103% |
+| 12917 | 826,688 | c54 | 7.6588% |
 
 Every accepted task retains its full replay result and server timing. Seeds and dispatch provenance stay with client evidence. Complete policy vectors, historical boundaries and bank decisions remain inspectable:
 
@@ -208,6 +208,8 @@ flowchart TD
     Gate --> NoPromotion[No automatic discovery-policy promotion]
 ```
 
+
+**Learning report is behind the ledger; inspect the latest Action before interpreting freshness.**
 
 ![Challenger prediction error through frozen evaluations](data/learning/evolution.svg)
 

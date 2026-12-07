@@ -1,6 +1,6 @@
 // Only real dispatched tasks and durably saved results drive these displays.
 // Celebrations reflect an independently checked identity, never a near miss.
-import { verifyTriple } from "./engine.mjs?v=fe9a3ed0b6dc";
+import { verifyTriple } from "./engine.mjs?v=313c52620c4d";
 const NS = "http://www.w3.org/2000/svg";
 const number = new Intl.NumberFormat("en-US", {
   notation: "compact",

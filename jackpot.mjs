@@ -1,4 +1,4 @@
-import { verifyTriple } from "./engine.mjs?v=fe9a3ed0b6dc";
+import { verifyTriple } from "./engine.mjs?v=313c52620c4d";
 
 // This display never validates task coverage or changes a receipt. The default
 // target is fixed in the app; other targets are for known-positive test fixtures.

@@ -3396,3 +3396,10 @@ body { background-color: #fff; color: #111; }
 #challenger-pilot-bars > div:last-child i { background: #b5222c; }
 .challenger-pilot p { font-size: 13px; }
 @media(max-width:600px) { #challenger-pilot-bars > div { grid-template-columns: 110px minmax(0,1fr) 48px; font-size: 12px; gap: 8px; } }
+
+/* Themed scrollbar matching kuber.studio */
+html { scrollbar-color: #5abb9a #111; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #111; }
+::-webkit-scrollbar-thumb { background: #5abb9a; border-radius: 5px; border: 2px solid #111; }
+::-webkit-scrollbar-thumb:hover { background: #6fd6ae; }

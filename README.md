@@ -191,7 +191,7 @@ The mathematical approaches are credited to Booker–Sutherland, Grantham–Wals
 
 ## Experimental task learning
 
-Frozen through **924,672 verified tasks**; **425 models** and **424 completed forward-window evaluations**. Mode: **shadow**, with no production influence.
+Frozen through **939,008 verified tasks**; **439 models** and **438 completed forward-window evaluations**. Mode: **shadow**, with no production influence.
 
 The challenger learns residual log-cost and arithmetic exposure from shared coefficient, band and exact shell-bound features. Its comparator already knows provably empty tiles and context costs. Entire geometry cells remain withheld; no discoveries are predicted.
 
@@ -209,20 +209,18 @@ flowchart TD
 ```
 
 
-**Learning report is behind the ledger; inspect the latest Action before interpreting freshness.**
-
 ![Challenger prediction error through frozen evaluations](data/learning/evolution.svg)
 
-Latest evaluation: tasks 923,649–924,672. Lower mean absolute log1p prediction error is better.
+Latest evaluation: tasks 937,985–939,008. Lower mean absolute log1p prediction error is better.
 
 | Quantity | proof baseline | Shared challenger |
 | --- | ---: | ---: |
-| cpu_ms | 0.2426 | 0.2274 |
-| quotient_points | 0.4040 | 0.3810 |
-| curves | 0.3903 | 0.3753 |
-| exact_tests | 0.3833 | 0.3768 |
+| cpu_ms | 0.3515 | 0.3305 |
+| quotient_points | 0.4009 | 0.3634 |
+| curves | 0.3848 | 0.3569 |
+| exact_tests | 0.3951 | 0.3867 |
 
-Unseen-geometry evaluation: 171 tasks. Full errors and nonzero-count support are in the report.
+Unseen-geometry evaluation: 164 tasks. Full errors and nonzero-count support are in the report.
 
 ![Exploratory controlled pilot: quotient exposure per CPU](data/learning/pilot.svg)
 

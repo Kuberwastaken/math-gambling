@@ -209,8 +209,6 @@ flowchart TD
 ```
 
 
-**Learning report is behind the ledger; inspect the latest Action before interpreting freshness.**
-
 ![Challenger prediction error through frozen evaluations](data/learning/evolution.svg)
 
 Latest evaluation: tasks 939,009–940,032. Lower mean absolute log1p prediction error is better.
